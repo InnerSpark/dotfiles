@@ -30,10 +30,11 @@ fragments that profile needs.
 
 | Profile | Machines | Layers |
 |---|---|---|
-| `desktop` | M4 Studio, M1 Studio | common + design + dev + personal + desktop |
+| `desktop` | M4 Studio | common + design + dev + personal + desktop |
 | `laptop`  | personal MacBook Pro, Mac Mini | common + design + dev + personal |
 | `work`    | work MacBook Pro | common + apps you select (prompts for git email, design/dev apps, comms) |
 | `server`  | Debian/Ubuntu boxes | runs `server/bootstrap.sh` (see Servers) |
+| `worker`  | M1 Studio (runs agent sessions) | worker only: CLI tools, no apps, no logins |
 
 Force a profile explicitly: `./install.sh work`. Preview without changing
 anything: `./install.sh desktop --dry-run`.
@@ -102,6 +103,16 @@ Skip either prompt on re-runs by leaving the saved file, or preset them with
 ### Desktop-only — desktop
 
 Parallels, Carbon Copy Cloner.
+
+### Worker — worker profile
+
+For a Mac that runs unattended agent sessions. Replaces the common layer, so
+none of the apps above are installed: `starship`, the zsh plugins, `git`, `gh`,
+`fzf`, `zoxide`, `eza`, `bat`, `ripgrep`, `fd`, `jq`, `tree`, `wget`,
+`shellcheck`, `tlrc`, `fnm`, and Claude Code. Machine setup skips the
+1Password agent, `gh auth login`, SSH key creation, and commit signing, so no
+personal login or key ends up on the machine. Use it for the admin account
+only; agent accounts get their own config, not these dotfiles.
 
 ### Server (apt) — server profile
 

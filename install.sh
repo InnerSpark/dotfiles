@@ -9,6 +9,7 @@
 #   laptop   personal laptop, Mac Mini
 #   work     work laptop
 #   server   Linux / headless (delegates to server/bootstrap.sh)
+#   worker   Mac that runs unattended agents: CLI only, no apps, no logins
 #
 # Every step asks before it runs (link config, install apps, machine setup,
 # macOS defaults), so you can skip any part on any machine.
@@ -107,12 +108,13 @@ if [ -z "$PROFILE" ]; then
   printf '   %s2%s laptop   %spersonal MacBook, Mac Mini%s\n'       "$SKY" "$RESET" "$MUTED" "$RESET"
   printf '   %s3%s work     %swork MacBook%s\n'                     "$SKY" "$RESET" "$MUTED" "$RESET"
   printf '   %s4%s server   %sLinux — bootstrap + hardening%s\n'    "$SKY" "$RESET" "$MUTED" "$RESET"
-  case "$(ask 'Profile [1-4]:')" in
-    1) PROFILE=desktop ;; 2) PROFILE=laptop ;; 3) PROFILE=work ;; 4) PROFILE=server ;;
+  printf '   %s5%s worker   %sagent Mac — CLI only, no apps%s\n'     "$SKY" "$RESET" "$MUTED" "$RESET"
+  case "$(ask 'Profile [1-5]:')" in
+    1) PROFILE=desktop ;; 2) PROFILE=laptop ;; 3) PROFILE=work ;; 4) PROFILE=server ;; 5) PROFILE=worker ;;
     *) echo "Unknown choice."; exit 1 ;;
   esac
 fi
-case "$PROFILE" in desktop|laptop|work|server) ;; *) echo "Unknown profile: $PROFILE"; exit 1 ;; esac
+case "$PROFILE" in desktop|laptop|work|server|worker) ;; *) echo "Unknown profile: $PROFILE"; exit 1 ;; esac
 
 # --- Dry run ----------------------------------------------------------------
 if [ "$DRY_RUN" = 1 ]; then
@@ -123,8 +125,13 @@ if [ "$DRY_RUN" = 1 ]; then
     work)    note "2. install: common + apps you pick + comms you pick" ;;
     laptop)  note "2. install: common + layers you pick (design dev personal)" ;;
     desktop) note "2. install: common + layers you pick (design dev personal desktop)" ;;
+    worker)  note "2. install: brew/worker.Brewfile only (CLI tools, no apps)" ;;
   esac
-  note "3. machine setup (editor, 1Password, gh, SSH key, signing, Node, name, iTerm)"
+  if [ "$PROFILE" = "worker" ]; then
+    note "3. machine setup (editor, Node, name, iTerm; no 1Password, gh login, SSH key, or signing)"
+  else
+    note "3. machine setup (editor, 1Password, gh, SSH key, signing, Node, name, iTerm)"
+  fi
   note "4. apply macOS defaults"
   exit 0
 fi
@@ -211,9 +218,16 @@ if [ "$OS" = "Darwin" ] && gate "Install Homebrew packages and apps?" y; then
   if ! command -v brew >/dev/null; then
     note "Homebrew not available; skipping app install"
   else
-    bundle Brewfile   # common baseline
+    if [ "$PROFILE" = "worker" ]; then
+      # Worker: CLI only. No apps means no extra background services or root helpers.
+      bundle brew/worker.Brewfile
+    else
+      bundle Brewfile   # common baseline
+    fi
 
-    if [ "$PROFILE" = "work" ]; then
+    if [ "$PROFILE" = "worker" ]; then
+      :  # nothing to layer on top
+    elif [ "$PROFILE" = "work" ]; then
       # Work: pick individual apps (remembered), then comms.
       APPS_FILE="$HOME/.dotfiles-work-apps"
       if [ -f "$APPS_FILE" ] && [ "$YES" = 1 ]; then wapps="$(cat "$APPS_FILE")"
@@ -297,8 +311,10 @@ machine_setup() {
     ok "editor: $ED"
   fi
 
-  # 1Password SSH agent
+  # Worker: never put personal logins or keys on a machine that runs agents.
   ONEP=0
+  if [ "$PROFILE" != "worker" ]; then
+  # 1Password SSH agent
   head2 "Use 1Password as your SSH agent?"
   note "enable it in the 1Password app first; keys served with Touch ID"
   if ask_yn "enable 1Password SSH agent" n; then
@@ -348,6 +364,7 @@ machine_setup() {
     } >> "$HOME/.gitconfig.local"
     ok "commit signing configured in ~/.gitconfig.local"
   fi
+  fi  # end: not worker
 
   # Node LTS
   if command -v fnm >/dev/null; then
